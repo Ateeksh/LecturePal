@@ -1,1 +1,108 @@
-hi
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Buddy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="app">
+  <header class="topbar">
+    <a class="brand" href="/home">Study Buddy</a>
+    <nav>
+      <a href="/chat">Chat</a>
+      <span id="who"></span>
+      <a href="#" id="logout">Log out</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <h1 class="hero">Upload your course. <span>Ask it anything.</span></h1>
+    <p class="lede">Add notes, lecture recordings and past papers. Then chat to learn a topic,
+      check a lecture detail, or get fresh practice questions.</p>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Add a file</h2>
+        <label class="drop" id="drop" for="fileInput">
+          <span id="dropText">Drop a file here or click to choose</span>
+          <input type="file" id="fileInput" hidden
+                 accept=".pdf,.txt,.md,.docx,.mp3,.wav,.m4a,.mp4,.webm">
+        </label>
+        <select id="category" aria-label="File type">
+          <option value="notes">Notes / documents</option>
+          <option value="lecture recording">Lecture recording</option>
+          <option value="lecture portion">Lecture portion</option>
+          <option value="past paper">Past paper</option>
+          <option value="answers">Past paper answers</option>
+        </select>
+        <button class="btn" id="uploadBtn">Upload</button>
+        <div id="status" role="status"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Your files</h2>
+        <ul class="filelist" id="fileList"></ul>
+      </section>
+    </div>
+
+    <div class="cta">
+      <a class="btn" href="/chat">Start studying</a>
+    </div>
+  </main>
+
+<script>
+  // must be logged in
+  if (localStorage.getItem("login") !== "true") location.href = "/login";
+  const email = localStorage.getItem("email");
+  document.getElementById("who").textContent = email;
+  document.getElementById("logout").onclick = e => {
+    e.preventDefault();
+    localStorage.removeItem("login"); localStorage.removeItem("email");
+    location.href = "/login";
+  };
+
+  const input = document.getElementById("fileInput");
+  const drop = document.getElementById("drop");
+  const dropText = document.getElementById("dropText");
+  const statusEl = document.getElementById("status");
+
+  input.onchange = () => { if (input.files[0]) dropText.textContent = input.files[0].name; };
+  ["dragover","dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => { input.files = e.dataTransfer.files; input.onchange(); });
+
+  async function loadFiles() {
+    const res = await fetch("/files?email=" + encodeURIComponent(email));
+    const files = await res.json();
+    const list = document.getElementById("fileList");
+    list.innerHTML = "";
+    if (!files.length) { list.innerHTML = '<li class="empty">No files yet. Upload your first one.</li>'; return; }
+    files.forEach(f => {
+      const li = document.createElement("li");
+      const name = document.createElement("span"); name.textContent = f.filename;
+      const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = f.category;
+      li.append(name, tag); list.append(li);
+    });
+  }
+
+  document.getElementById("uploadBtn").onclick = async () => {
+    if (!input.files[0]) { statusEl.textContent = "Choose a file first."; return; }
+    const fd = new FormData();
+    fd.append("file", input.files[0]);
+    fd.append("email", email);
+    fd.append("category", document.getElementById("category").value);
+    statusEl.textContent = "Uploading… recordings can take a while to transcribe.";
+    const res = await fetch("/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) { statusEl.textContent = data.error || "Upload failed."; return; }
+    statusEl.textContent = data.has_text ? "Uploaded." : "Uploaded, but no text could be read from it.";
+    input.value = ""; dropText.textContent = "Drop a file here or click to choose";
+    loadFiles();
+  };
+  loadFiles();
+</script>
+</body>
+</html>

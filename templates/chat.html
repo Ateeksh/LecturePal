@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study Buddy – Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="app">
+  <header class="topbar">
+    <a class="brand" href="/home">Study Buddy</a>
+    <nav><a href="/home">Files</a><span id="who"></span></nav>
+  </header>
+
+  <main class="chat">
+    <div id="messages">
+      <div class="msg ai">Hi! I can see the files you uploaded. Ask me to explain a topic, check something from a lecture, or make you practice questions.</div>
+    </div>
+
+    <div class="chips">
+      <button class="chip">Explain the main topics simply</button>
+      <button class="chip">Give me 5 practice questions</button>
+      <button class="chip">Make a mock paper like the past papers</button>
+      <button class="chip">Summarise the latest lecture</button>
+    </div>
+
+    <div class="composer">
+      <textarea id="box" rows="2" placeholder="Ask a question…"></textarea>
+      <button class="btn" id="send">Send</button>
+    </div>
+  </main>
+
+<script>
+  if (localStorage.getItem("login") !== "true") location.href = "/login";
+  const email = localStorage.getItem("email");
+  document.getElementById("who").textContent = email;
+
+  const messages = document.getElementById("messages");
+  const box = document.getElementById("box");
+  let history = [];
+
+  function add(role, text) {
+    const d = document.createElement("div");
+    d.className = "msg " + (role === "user" ? "user" : "ai");
+    d.textContent = text;
+    messages.append(d);
+    messages.scrollTop = messages.scrollHeight;
+    return d;
+  }
+
+  async function send(text) {
+    text = text.trim();
+    if (!text) return;
+    add("user", text);
+    box.value = "";
+    const thinking = add("ai", "Thinking…");
+    try {
+      const res = await fetch("/chat_api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, message: text, history })
+      });
+      const data = await res.json();
+      thinking.textContent = data.reply;
+      history.push({ role: "user", content: text }, { role: "assistant", content: data.reply });
+    } catch (e) {
+      thinking.textContent = "Couldn't reach the server.";
+    }
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  document.getElementById("send").onclick = () => send(box.value);
+  box.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(box.value); }
+  });
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => send(c.textContent));
+</script>
+</body>
+</html>
