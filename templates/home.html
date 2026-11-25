@@ -6,7 +6,7 @@
   <title>Study Buddy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="app.css">
 </head>
 <body class="app">
   <header class="topbar">
@@ -74,19 +74,81 @@
   ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", e => { input.files = e.dataTransfer.files; input.onchange(); });
 
-  async function loadFiles() {
-    const res = await fetch("/files?email=" + encodeURIComponent(email));
-    const files = await res.json();
-    const list = document.getElementById("fileList");
-    list.innerHTML = "";
-    if (!files.length) { list.innerHTML = '<li class="empty">No files yet. Upload your first one.</li>'; return; }
-    files.forEach(f => {
-      const li = document.createElement("li");
-      const name = document.createElement("span"); name.textContent = f.filename;
-      const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = f.category;
-      li.append(name, tag); list.append(li);
-    });
+  
+async function loadFiles() {
+  const res = await fetch("/files?email=" + encodeURIComponent(email));
+  const files = await res.json();
+
+  const list = document.getElementById("fileList");
+  list.innerHTML = "";
+
+  if (!files.length) {
+    list.innerHTML = '<li class="empty">No files yet. Upload your first one.</li>';
+    return;
   }
+
+  files.forEach(f => {
+    const li = document.createElement("li");
+    li.className = "file-item";
+
+    const details = document.createElement("div");
+    details.className = "file-details";
+
+    const name = document.createElement("span");
+    name.textContent = f.filename;
+
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = f.category;
+
+    details.append(name, tag);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "Delete";
+    deleteBtn.className = "delete-btn";
+
+    deleteBtn.onclick = async () => {
+      if (!confirm(`Are you sure you want to delete "${f.filename}"?`)) {
+        return;
+      }
+
+      deleteBtn.disabled = true;
+      deleteBtn.textContent = "Deleting...";
+
+      try {
+        const response = await fetch("/delete_file", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            email: email,
+            filename: f.filename
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          alert(data.error || "Could not delete file.");
+          deleteBtn.disabled = false;
+          deleteBtn.textContent = "Delete";
+          return;
+        }
+
+        loadFiles();
+
+      } catch (error) {
+        alert("Something went wrong while deleting the file.");
+        deleteBtn.disabled = false;
+        deleteBtn.textContent = "Delete";
+      }
+    };
+
+    li.append(details, deleteBtn);
+    list.append(li);
+  });
+}
 
   document.getElementById("uploadBtn").onclick = async () => {
     if (!input.files[0]) { statusEl.textContent = "Choose a file first."; return; }

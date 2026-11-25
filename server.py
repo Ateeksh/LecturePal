@@ -158,6 +158,50 @@ def retrieve(email, query, max_chars=6000):
         total += len(chunk)
     return "\n\n".join(out)
 
+@app.route("/delete_file", methods=["POST"])
+def delete_file():
+    create_csv()
+
+    data = request.get_json() or {}
+    email = data.get("email", "")
+    filename = data.get("filename", "")
+
+    if not email or not filename:
+        return jsonify(error="Missing email or filename"), 400
+
+    # Read all file records
+    with open(FILE_CSV, "r", newline="") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+
+    # Find the file belonging to this user
+    matching = [
+        r for r in rows
+        if r["email"] == email and r["filename"] == filename
+    ]
+
+    if not matching:
+        return jsonify(error="File not found"), 404
+
+    # Delete the physical files
+    for r in matching:
+        for path in (r["filepath"], r["text_path"]):
+            if path and os.path.isfile(path):
+                os.remove(path)
+
+    # Remove the records from CSV
+    rows = [
+        r for r in rows
+        if not (r["email"] == email and r["filename"] == filename)
+    ]
+
+    with open(FILE_CSV, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=FILE_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    return jsonify(ok=True, message="File deleted successfully")
+
 
 @app.route("/chat_api", methods=["POST"])
 def chat_api():
