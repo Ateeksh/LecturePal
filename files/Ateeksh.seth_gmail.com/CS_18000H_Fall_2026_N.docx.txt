@@ -1,0 +1,127 @@
+CS 18000H (Honors) 
+Problem Solving and Object-Oriented Programming
+Project Requirement: Students requesting a CS 18000 Honors contract complete an individual honors project across the semester, supported by an honors cohort (if the honors section has sufficient enrollment) that meets with the instructor at scheduled milestones. The project goes beyond the standard course in two ways: it integrate two or more of the course's most complex topics (files, inheritance, testing, concurrency, networking, GUIs) into one sustained piece of work, and it is built with software engineering practices the standard course does not require: version control history, a test suite, a design document, and a code review.
+
+Expected total effort is calibrated to the Honors College guidance: the disciplinary equivalent of researching and writing a 10-page paper (minimum) to a 20-page paper (maximum). The core layer is the minimum; the full ladder is the maximum. The honors project must be original work. Any re-use of code from previous individual projects (in CS 18000 or prior to Purdue) requires written permission of the instructor and will only be approved in limited scope.
+
+Enrollment Process: Before the instructor signs a contract, the student must:
+Choose a project archetype from the roster at the end of this document or submit a free-form proposal expressed in the same core/silver/gold layer form for instructor approval.
+Commit to the core layer in writing: one to two paragraphs stating what the core deliverable is and how we will know it works.
+Attend the first cohort meeting.
+Students who have not completed all three by the registrar deadline are not enrolled in Honors mode. 
+
+Project Structure: Every project is defined as three layers:
+Core: the minimum viable project. Must include a test suite for its central logic.
+Silver / Gold: stretch layers agreed at signing, typically adding at least one of the following per layer: persistence, concurrency, networking, a GUI, or authored content.
+
+Layers may be dropped (or swapped, with approval) at any milestone with little grade impact.
+
+Calendar and milestones
+Milestone artifacts are submitted digitally (repo link + documents); the meetings are small-group cohort sessions with the instructor and/or a designated graduate Head TA. 
+
+Grading
+The honors project is 10% of the CS 18000H course grade; standard course components are weighted at 0.9× their standard-course values. The project is graded out of 10 points:
+ 
+Full delivery: 10/10. Your grade is essentially what it would have been, plus the H.
+Core only, honest process: 8/10. Descoping is nearly free.
+Ghosted milestones and no core: ≈ 0–2/10. approaching a letter grade deduction (reserved for abandoning the commitment, not for struggling with it).
+
+AI assistance policy
+Core layer: no AI assistance; standard CS 18000 rules apply. The core is your competency demonstration and follows the same AI policy as the rest of the course.
+After core acceptance (i.e. after the Week 12 milestone): AI assistance is permitted for stretch layers, under two conditions:
+Disclosure: an AI-use section in the final design doc stating what tools were used, where, and for what;
+Comprehension: you must be able to explain and justify any line of your project in the code-review and demo settings.
+
+
+
+Honors Project Archetypes and example projects
+
+1. Networked applications
+
+Help-desk ticket system. A server manages support tickets: submit, triage, assign to agents, resolve, escalate by age. 
+
+Example implementation:
+Core: the whole thing in one JVM: Ticket/Agent/TicketQueue object model, a CLI that drives it, priority and escalation rules, JUnit tests on the model
+Silver: tickets persist to a file across restarts, and a client program talks to the server over a socket with a small text protocol (SUBMIT/STATUS/RESOLVE). 
+Gold: several clients connect concurrently; the queue is properly synchronized, and the student can demonstrate (with a test or scripted demo) that two simultaneous claims of the same ticket can't both succeed.
+
+Trivia game server. A multiplayer multi-client quiz game with rooms, rounds, scoring, and a question bank loaded from files. 
+
+Dorm chat with channels. A discord-style chat service with named channels, join/leave, history, and moderation commands (mute, topic). 
+
+Example implementation:
+Core: the message/channel/user model with history and command parsing, driven by a scripted CLI, with tests asserting ordering, filtering, and permission rules. 
+Silver: server persists channel history to files; one client connects over a socket and can join/post/read. 
+Gold: many concurrent clients with broadcast delivery, private messages, and a thread-safety argument (what is shared, what guards it) written into the design doc and probed by a stress script.
+
+2. Concurrent simulations
+
+Elevator bank. Simulate a building's elevators serving randomized request streams under a scheduling policy. 
+
+Possible layers include Swing visualizations, custom scenarios, multithreading
+
+Coffee shop queue. A discrete-event simulation of a café: arrival streams, order stations, baristas with different speeds, a pickup counter
+Ecosystem grid. Predators, prey, and grass on a 2-D grid: move, eat, breed, starve, per-tick rules.
+
+3. Pedagogy Projects 
+
+Strings-and-parsing gauntlet. A themed pack of 4–5 practice challenges in the same Ed systems used in our labs on text processing: command parsing, token validation, formatting. Difficulty level similar to what students face on exams. 
+
+Example:
+Core: each challenge ships a writeup (description, samples, reference chart in course style), a reference solution, and a JUnit suite building on an instructor-supplied harness with tiered tests. 
+
+Silver: an adversarial sweep per challenge; plausibly-buggy variants (off-by-one substring, == on Strings, charAt-vs-parseInt misreads) each failing exactly the tests aimed at that bug, documented in a table. 
+
+Gold: Real deployment polish: scaffolds that never gift answers, difficulty tiers, and a pack README so a future TA could use it.
+
+Inheritance-and-dispatch pack. 4–5 challenges on inheritance and polymorphism: subclass constructors, overrides that delegate, base-typed dispatch. 
+
+
+Python→Java field guide. A catalog of negative-transfer traps for students arriving from high-school Python such as == vs .equals, integer division, static typing, references vs. values, mutability, scope/braces. Each entry with paired runnable snippets (what Python taught you, what Java actually does), the misconceptions explained, and the fix. 
+
+Example:
+Core: 12–15 entries, every snippet verified, organized by course week. 
+Silver: a diagnostic quiz derived from the guide 
+Gold: a polished onboarding packet for the Black section.
+
+
+4. Educational tools
+
+Memory-diagram visualizer. A graphical tool that renders variables, objects, and references as box-and-arrow diagrams to make aliasing visible. 
+
+Example:
+Core: a small command language read from files ("declare x", "assign y = x", "mutate y.field") driving a model of stack/heap state, with text-art diagram output and JUnit tests asserting the state after each step. 
+
+Silver: a Swing front-end drawing the diagrams with a step/back button. 
+
+Gold: an authored scenario pack of the classic traps (two references to one object, String immutability, array parameter mutation) with prediction prompts before each reveal, plus a short instructor guide.
+
+Predict-the-output trainer. A drill tool: show a short program, the student predicts the output, the tool reveals and explains. 
+
+Example:
+Core without GUI; Silver with GUI; Gold with a complete student-authored question bank.
+
+JUnit failure explainer. A tool that ingests real JUnit console output and produces a beginner-readable diagnosis: which test, what was expected vs. actual, which assertion style, and a hint template. 
+
+Example:
+Core: a parser for the console-launcher output format (a text-parsing project) with an explanation engine and unit tests over a corpus of captured failure outputs. 
+
+Silver: GUI drop-a-log-file front-end; handles multi-failure runs with a summary table. 
+
+Gold: a curated corpus of the course's own most common practice-challenge failures with tailored explanations, plus a usage guide.
+
+5. Java frontier exploration
+
+Streams and lambdas.
+Example project:
+Core: a tutorial paper with runnable, side-by-side examples: the course's imperative idioms (accumulate over a list, filter a file's lines, find-max) rewritten with streams/lambdas, with commentary on readability. 
+
+Silver: a stream-first file-analytics program over a real dataset (course-style CSV: sales, scores, sensor logs) — grouping, averaging, top-N — with tests. Gold: take one course project's data layer and produce both implementations with a comparison write-up (readability, debuggability, performance measured, not guessed).
+
+JavaFX. 
+Example:
+Core: a tutorial paper on the scene graph, layouts, and event handlers, contrasted with the Swing the course shows, with three runnable mini-demos. 
+
+Silver: a real application front-end (e.g., a GUI for one of their own labs/projects) with the model layer kept separate and unit-tested 
+
+Gold: connect it to other  course content: the GUI fronts file-persisted or socket-served data, with a design doc explaining the layering and a tested model underneath.

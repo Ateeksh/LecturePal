@@ -1,15 +1,16 @@
 from flask import (Flask, render_template, render_template_string, request,
                    redirect, url_for, flash, jsonify)
-import csv, os, re, datetime, requests
+import csv, os, re, datetime, requests, json, uuid, threading
 
 app = Flask(__name__)
-app.secret_key = "school-project-key"
-
+CHAT_CSV = "dataset/ChatHistory.csv"
+CHAT_FIELDS = ["email", "chat_id", "title", "messages", "updated_at"]
+chat_lock = threading.Lock()
 LOGIN_CSV = "dataset/LoginData.csv"
 FILE_CSV = "dataset/FileData.csv"
 FILE_DIR = "files"
 OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL = "llama3.1:8b"          # change to whichever model you pulled with `ollama pull`
+MODEL = "llama3.1:8b"        
 FILE_FIELDS = ["email", "filename", "filepath", "category", "text_path", "uploaded_at"]
 
 
@@ -23,6 +24,9 @@ def create_csv():
     if not os.path.exists(FILE_CSV):
         with open(FILE_CSV, "w", newline="") as f:
             csv.writer(f).writerow(FILE_FIELDS)
+    if not os.path.exists(CHAT_CSV):
+        with open(CHAT_CSV, "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow(CHAT_FIELDS)
 
 
 def safe(text):
@@ -202,13 +206,16 @@ def delete_file():
 
     return jsonify(ok=True, message="File deleted successfully")
 
-
 @app.route("/chat_api", methods=["POST"])
 def chat_api():
     data = request.get_json()
     email = data.get("email", "")
     message = data.get("message", "")
-    history = data.get("history", [])[-10:]
+    chat_id = data.get("chat_id") or uuid.uuid4().hex
+
+    stored = get_chat(email, chat_id)
+    saved = json.loads(stored["messages"]) if stored else []
+    history = saved[-10:]          # only the last 10 go to the model; all are stored
 
     context = retrieve(email, message)
     system = (
@@ -225,10 +232,81 @@ def chat_api():
         r = requests.post(OLLAMA_URL, json={"model": MODEL, "messages": messages,
                                             "stream": False}, timeout=300)
         r.raise_for_status()
-        return jsonify(reply=r.json()["message"]["content"])
+        reply = r.json()["message"]["content"]
     except Exception as e:
         return jsonify(reply=f"Couldn't reach Ollama ({e}). Is `ollama serve` running "
                              f"and is the model '{MODEL}' pulled?"), 500
+
+    saved += [{"role": "user", "content": message},
+              {"role": "assistant", "content": reply}]
+    save_chat(email, chat_id, saved)
+    return jsonify(reply=reply, chat_id=chat_id)
+
+
+@app.route("/chats")
+def chats():
+    email = request.args.get("email", "")
+    rows = [r for r in read_chats() if r["email"] == email]
+    rows.sort(key=lambda r: r["updated_at"], reverse=True)
+    return jsonify([{"chat_id": r["chat_id"], "title": r["title"],
+                     "updated_at": r["updated_at"]} for r in rows])
+
+
+@app.route("/chat_get")
+def chat_get():
+    chat = get_chat(request.args.get("email", ""), request.args.get("chat_id", ""))
+    if not chat:
+        return jsonify(error="Chat not found"), 404
+    return jsonify(title=chat["title"], messages=json.loads(chat["messages"]))
+
+
+@app.route("/delete_chat", methods=["POST"])
+def delete_chat():
+    data = request.get_json() or {}
+    email, chat_id = data.get("email", ""), data.get("chat_id", "")
+    with chat_lock:
+        rows = read_chats()
+        kept = [r for r in rows if not (r["email"] == email and r["chat_id"] == chat_id)]
+        if len(kept) == len(rows):
+            return jsonify(error="Chat not found"), 404
+        write_chats(kept)
+    return jsonify(ok=True)
+
+# ---------- chat history ----------
+def read_chats():
+    create_csv()
+    with open(CHAT_CSV, "r", newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def write_chats(rows):
+    with open(CHAT_CSV, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=CHAT_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def get_chat(email, chat_id):
+    for r in read_chats():
+        if r["email"] == email and r["chat_id"] == chat_id:
+            return r
+    return None
+
+
+def save_chat(email, chat_id, messages):
+    with chat_lock:
+        rows = read_chats()
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        for r in rows:
+            if r["email"] == email and r["chat_id"] == chat_id:
+                r["messages"] = json.dumps(messages)
+                r["updated_at"] = now
+                break
+        else:
+            first = next((m["content"] for m in messages if m["role"] == "user"), "New chat")
+            rows.append({"email": email, "chat_id": chat_id, "title": first[:50],
+                         "messages": json.dumps(messages), "updated_at": now})
+        write_chats(rows)
 
 
 if __name__ == "__main__":

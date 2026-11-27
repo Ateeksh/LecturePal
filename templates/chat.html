@@ -39,7 +39,7 @@
 
   const messages = document.getElementById("messages");
   const box = document.getElementById("box");
-  let history = [];
+  let chatId = new URLSearchParams(location.search).get("id");   // set when opening an old chat
 
   function add(role, text) {
     const d = document.createElement("div");
@@ -49,6 +49,17 @@
     messages.scrollTop = messages.scrollHeight;
     return d;
   }
+
+  // load a saved chat if ?id=... is in the URL
+  async function loadChat() {
+    if (!chatId) return;
+    const res = await fetch(`/chat_get?email=${encodeURIComponent(email)}&chat_id=${encodeURIComponent(chatId)}`);
+    if (!res.ok) { chatId = null; return; }
+    const data = await res.json();
+    messages.innerHTML = "";
+    data.messages.forEach(m => add(m.role, m.content));
+  }
+  loadChat();
 
   async function send(text) {
     text = text.trim();
@@ -60,11 +71,14 @@
       const res = await fetch("/chat_api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, message: text, history })
+        body: JSON.stringify({ email, message: text, chat_id: chatId })
       });
       const data = await res.json();
       thinking.textContent = data.reply;
-      history.push({ role: "user", content: text }, { role: "assistant", content: data.reply });
+      if (data.chat_id && !chatId) {
+        chatId = data.chat_id;
+        window.history.replaceState(null, "", "/chat?id=" + chatId);  // so refresh keeps the chat
+      }
     } catch (e) {
       thinking.textContent = "Couldn't reach the server.";
     }
