@@ -47,7 +47,10 @@
         <ul class="filelist" id="fileList"></ul>
       </section>
     </div>
-
+    <section class="panel" style="margin-top:20px">
+      <h2>Your chats</h2>
+      <ul class="filelist" id="chatList"></ul>
+    </section>
     <div class="cta">
       <a class="btn" href="/chat">Start studying</a>
     </div>
@@ -149,6 +152,48 @@ async function loadFiles() {
     list.append(li);
   });
 }
+async function loadChats() {
+  const res = await fetch("/chats?email=" + encodeURIComponent(email));
+  const chats = await res.json();
+  const list = document.getElementById("chatList");
+  list.innerHTML = "";
+
+  if (!chats.length) {
+    list.innerHTML = '<li class="empty">No chats yet. Start studying to create one.</li>';
+    return;
+  }
+
+  chats.forEach(c => {
+    const li = document.createElement("li");
+    li.className = "file-item";
+
+    const link = document.createElement("a");
+    link.href = "/chat?id=" + encodeURIComponent(c.chat_id);
+    link.className = "file-details";
+    link.textContent = c.title;
+
+    const when = document.createElement("span");
+    when.className = "tag";
+    when.textContent = c.updated_at.replace("T", " ");
+
+    const del = document.createElement("button");
+    del.textContent = "Delete";
+    del.className = "delete-btn";
+    del.onclick = async () => {
+      if (!confirm(`Delete chat "${c.title}"?`)) return;
+      await fetch("/delete_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, chat_id: c.chat_id })
+      });
+      loadChats();
+    };
+
+    li.append(link, when, del);
+    list.append(li);
+  });
+}
+loadChats();
 
   document.getElementById("uploadBtn").onclick = async () => {
     if (!input.files[0]) { statusEl.textContent = "Choose a file first."; return; }
