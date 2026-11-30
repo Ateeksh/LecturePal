@@ -183,19 +183,23 @@ Quiz generated using your uploaded lecture materials.
 
 ### MVP Development
 
-- [ ] Set up Flask backend and project structure.
-- [ ] Build the frontend using HTML, CSS, and JavaScript.
-- [ ] Created CSV databsed
-- [ ] Login/signup
-- [ ] Implement file upload functionality.
-- [ ] Integrate Ollama with Llama 3.2.
-- [ ] Implement AI chat functionality.
-- [ ] Implement AI file selection and document context.
-- [ ] Implement AI quiz generation.
-- [ ] Implement AI study plan generation.
-- [ ] Test the application and improve usability.
-- [ ] Add scheduling feature ( Database to store old chats )
-- [ ] Add comments 
+- [x] Set up Flask backend and project structure.
+- [x] Build the frontend using HTML, CSS, and JavaScript.
+- [x] Created CSV databsed
+- [x] Login/signup
+- [x] Implement file upload functionality.
+- [x] Integrate Ollama with Llama 3.2.
+- [x] Implement AI chat functionality.
+- [x] Implement AI file selection and document context.
+- [x] Implement AI quiz generation.
+- [x] Implement AI study plan generation.
+- [x] Test the application and improve usability.
+- [x] Add scheduling feature ( Database to store old chats )
+- [x] Add comments 
+- [x] **Structure:** Making the project look nicer with CSS
+- [x] **Make Files:** Add the ability for the AI to make files 
+- [x] **Embedding:**  Use an embedding model on the file to make the identification of chunks better
+
 
 ### Future Development
 
