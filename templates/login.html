@@ -11,20 +11,23 @@
 
     <div class="container">
         <h1>Login</h1>
+            <!-- Uses templates to quicken the process of accessing and sending data from the flask server without javascript fetching -->
+                 <!-- Sends login information to server to check and verify -->
 
         {% with messages = get_flashed_messages() %}
             {% for message in messages %}
                 <p>{{ message }}</p>
             {% endfor %}
         {% endwith %}
-
+        
+            <!--Button for loggin in, as well as input forms for email and password-->
         <form method="POST" action="/login">
             <input type="email" name="email" placeholder="Email" required>
             <input type="password" name="password" placeholder="Password" required>
 
             <button type="submit">Login</button>
         </form>
-
+            <!-- Allows sign up-->
         <p>Don't have an account?</p>
         <a href="/signup">
             <button type="button">Sign Up</button>

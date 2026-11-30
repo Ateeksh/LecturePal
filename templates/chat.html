@@ -7,18 +7,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
-
+<!-- Nav bar to navigate back to home page-->
 <body class="app">
   <header class="topbar">
     <a class="brand" href="/home">Study Buddy</a>
     <nav><a href="/home">Files</a><span id="who"></span></nav>
   </header>
 
+<!-- Intro message from model for guide -->
   <main class="chat">
     <div id="messages">
       <div class="msg ai">Hi! I can see the files you uploaded. Ask me to explain a topic, check something from a lecture, or make you practice questions.</div>
     </div>
 
+<!-- Example prompts -->
     <div class="chips">
       <button class="chip">Explain the main topics simply</button>
       <button class="chip">Give me 5 practice questions</button>
@@ -26,6 +28,7 @@
       <button class="chip">Summarise the latest lecture</button>
     </div>
 
+<!--Input and enter buttons -->
     <div class="composer">
       <textarea id="box" rows="2" placeholder="Ask a question…"></textarea>
       <button class="btn" id="send">Send</button>
@@ -33,40 +36,51 @@
   </main>
 
 <script>
+  // --- Auth gate: redirect to the login page unless the user is flagged as logged in ---
   if (localStorage.getItem("login") !== "true") location.href = "/login";
+
+  // Show the logged-in user's email in the page header
   const email = localStorage.getItem("email");
   document.getElementById("who").textContent = email;
 
-  const messages = document.getElementById("messages");
-  const box = document.getElementById("box");
+  // --- DOM references ---
+  const messages = document.getElementById("messages");   // scrollable message list container
+  const box = document.getElementById("box");             // text input for the user's message
+
+  // Current chat's ID, read from the URL (?id=...). Stays null for a brand-new chat.
   let chatId = new URLSearchParams(location.search).get("id");   // set when opening an old chat
 
+  // Append a message bubble to the list.
+  // role: "user" or anything else (treated as AI); text: message content.
+  // Returns the created element so callers can update it later (e.g. replace "Thinking…").
   function add(role, text) {
     const d = document.createElement("div");
     d.className = "msg " + (role === "user" ? "user" : "ai");
-    d.textContent = text;
+    d.textContent = text;                       // textContent (not innerHTML) avoids HTML injection
     messages.append(d);
-    messages.scrollTop = messages.scrollHeight;
+    messages.scrollTop = messages.scrollHeight; // keep the newest message in view
     return d;
   }
 
   // load a saved chat if ?id=... is in the URL
   async function loadChat() {
-    if (!chatId) return;
+    if (!chatId) return;                        // nothing to load for a new chat
+    // Ask the server for this user's saved messages for the given chat
     const res = await fetch(`/chat_get?email=${encodeURIComponent(email)}&chat_id=${encodeURIComponent(chatId)}`);
-    if (!res.ok) { chatId = null; return; }
+    if (!res.ok) { chatId = null; return; }     // chat not found/invalid: fall back to a new chat
     const data = await res.json();
-    messages.innerHTML = "";
+    messages.innerHTML = "";                    // clear any placeholder content before rendering history
     data.messages.forEach(m => add(m.role, m.content));
   }
   loadChat();
 
+  // Send a user message to the server and display the AI's reply
   async function send(text) {
     text = text.trim();
-    if (!text) return;
-    add("user", text);
-    box.value = "";
-    const thinking = add("ai", "Thinking…");
+    if (!text) return;                          // ignore empty/whitespace-only input
+    add("user", text);                          // show the user's message immediately
+    box.value = "";                             // clear the input box
+    const thinking = add("ai", "Thinking…");    // placeholder bubble, replaced when the reply arrives
     try {
       const res = await fetch("/chat_api", {
         method: "POST",
@@ -74,21 +88,28 @@
         body: JSON.stringify({ email, message: text, chat_id: chatId })
       });
       const data = await res.json();
-      thinking.textContent = data.reply;
+      thinking.textContent = data.reply;        // swap placeholder for the real reply
+      // If the server just created a new chat, remember its ID
       if (data.chat_id && !chatId) {
         chatId = data.chat_id;
         window.history.replaceState(null, "", "/chat?id=" + chatId);  // so refresh keeps the chat
       }
     } catch (e) {
+      // Network failure or invalid response
       thinking.textContent = "Couldn't reach the server.";
     }
-    messages.scrollTop = messages.scrollHeight;
+    messages.scrollTop = messages.scrollHeight; // scroll again in case the reply made the list taller
   }
 
+  // Send button click
   document.getElementById("send").onclick = () => send(box.value);
+
+  // Enter sends the message; Shift+Enter is left alone so it inserts a newline
   box.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(box.value); }
   });
+
+  // Suggestion chips: clicking one sends its text as a message
   document.querySelectorAll(".chip").forEach(c => c.onclick = () => send(c.textContent));
 </script>
 </body>

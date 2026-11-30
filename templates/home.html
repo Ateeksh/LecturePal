@@ -6,8 +6,8 @@
   <title>Study Buddy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css">
 </head>
+<!-- Nav bar to navigate back to home page, always present, even at home -->
 <body class="app">
   <header class="topbar">
     <a class="brand" href="/home">Study Buddy</a>
@@ -17,7 +17,7 @@
       <a href="#" id="logout">Log out</a>
     </nav>
   </header>
-
+<!-- Input for upload option -->
   <main class="wrap">
     <h1 class="hero">Upload your course. <span>Ask it anything.</span></h1>
     <p class="lede">Add notes, lecture recordings and past papers. Then chat to learn a topic,
@@ -41,84 +41,109 @@
         <button class="btn" id="uploadBtn">Upload</button>
         <div id="status" role="status"></div>
       </section>
+<!-- place to view uploaded files and thir details -->
 
       <section class="panel">
         <h2>Your files</h2>
         <ul class="filelist" id="fileList"></ul>
       </section>
     </div>
+    <!-- Place to previous chats done on the platform-->
     <section class="panel" style="margin-top:20px">
       <h2>Your chats</h2>
       <ul class="filelist" id="chatList"></ul>
     </section>
+        <!-- Takes to chat page -->
     <div class="cta">
       <a class="btn" href="/chat">Start studying</a>
     </div>
   </main>
 
 <script>
-  // must be logged in
+  // ---------- Authentication ----------
+  // Redirect to the login page if the user isn't flagged as logged in (client-side check only)
   if (localStorage.getItem("login") !== "true") location.href = "/login";
+  // Get the logged-in user's email, which identifies their files and chats in every request
   const email = localStorage.getItem("email");
+  // Show the user's email in the page header
   document.getElementById("who").textContent = email;
+  // Logout: stop the link's default navigation, clear the saved session data, return to login
   document.getElementById("logout").onclick = e => {
     e.preventDefault();
     localStorage.removeItem("login"); localStorage.removeItem("email");
     location.href = "/login";
   };
 
-  const input = document.getElementById("fileInput");
-  const drop = document.getElementById("drop");
-  const dropText = document.getElementById("dropText");
-  const statusEl = document.getElementById("status");
+  // ---------- Element references ----------
+  const input = document.getElementById("fileInput");     // hidden file picker
+  const drop = document.getElementById("drop");           // drag-and-drop zone
+  const dropText = document.getElementById("dropText");   // text inside the drop zone
+  const statusEl = document.getElementById("status");     // upload status message area
 
+  // ---------- File selection and drag-and-drop ----------
+  // When a file is chosen, show its name in the drop zone
   input.onchange = () => { if (input.files[0]) dropText.textContent = input.files[0].name; };
+  // While a file is dragged over the zone, block the browser default and add the highlight style
   ["dragover","dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  // When the drag leaves or the file is dropped, remove the highlight
   ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  // On drop, copy the dropped files into the file input and trigger the change handler
   drop.addEventListener("drop", e => { input.files = e.dataTransfer.files; input.onchange(); });
 
   
+// ---------- Load and display the user's uploaded files ----------
 async function loadFiles() {
+  // Fetch this user's file list from the server
   const res = await fetch("/files?email=" + encodeURIComponent(email));
   const files = await res.json();
 
+  // Clear the existing list before re-rendering
   const list = document.getElementById("fileList");
   list.innerHTML = "";
 
+  // Show a placeholder message if there are no files
   if (!files.length) {
     list.innerHTML = '<li class="empty">No files yet. Upload your first one.</li>';
     return;
   }
 
+  // Build one list item per file
   files.forEach(f => {
     const li = document.createElement("li");
     li.className = "file-item";
 
+    // Container for the filename and its category tag
     const details = document.createElement("div");
     details.className = "file-details";
 
+    // Filename label
     const name = document.createElement("span");
     name.textContent = f.filename;
 
+    // Category tag (e.g. lecture, notes)
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = f.category;
 
     details.append(name, tag);
 
+    // Delete button for this file
     const deleteBtn = document.createElement("button");
     deleteBtn.textContent = "Delete";
     deleteBtn.className = "delete-btn";
 
     deleteBtn.onclick = async () => {
+      // Ask for confirmation; stop if the user cancels
       if (!confirm(`Are you sure you want to delete "${f.filename}"?`)) {
         return;
       }
 
+      // Disable the button and show progress to prevent double clicks
       deleteBtn.disabled = true;
       deleteBtn.textContent = "Deleting...";
 
       try {
+        // Ask the server to delete this file for this user
         const response = await fetch("/delete_file", {
           method: "POST",
           headers: {
@@ -132,6 +157,7 @@ async function loadFiles() {
 
         const data = await response.json();
 
+        // On a server error, tell the user and restore the button
         if (!response.ok) {
           alert(data.error || "Could not delete file.");
           deleteBtn.disabled = false;
@@ -139,76 +165,100 @@ async function loadFiles() {
           return;
         }
 
+        // Success: refresh the file list
         loadFiles();
 
       } catch (error) {
+        // Network or unexpected failure: notify the user and restore the button
         alert("Something went wrong while deleting the file.");
         deleteBtn.disabled = false;
         deleteBtn.textContent = "Delete";
       }
     };
 
+    // Add the file details and delete button to the item, then to the list
     li.append(details, deleteBtn);
     list.append(li);
   });
 }
+
+// ---------- Load and display the user's saved chats ----------
 async function loadChats() {
+  // Fetch this user's chat list from the server
   const res = await fetch("/chats?email=" + encodeURIComponent(email));
   const chats = await res.json();
   const list = document.getElementById("chatList");
   list.innerHTML = "";
 
+  // Show a placeholder message if there are no chats
   if (!chats.length) {
     list.innerHTML = '<li class="empty">No chats yet. Start studying to create one.</li>';
     return;
   }
 
+  // Build one list item per chat
   chats.forEach(c => {
     const li = document.createElement("li");
     li.className = "file-item";
 
+    // Link that opens the chat page for this chat ID
     const link = document.createElement("a");
     link.href = "/chat?id=" + encodeURIComponent(c.chat_id);
     link.className = "file-details";
     link.textContent = c.title;
 
+    // Last-updated timestamp, with the ISO "T" separator replaced by a space
     const when = document.createElement("span");
     when.className = "tag";
     when.textContent = c.updated_at.replace("T", " ");
 
+    // Delete button for this chat
     const del = document.createElement("button");
     del.textContent = "Delete";
     del.className = "delete-btn";
     del.onclick = async () => {
+      // Ask for confirmation; stop if the user cancels
       if (!confirm(`Delete chat "${c.title}"?`)) return;
+      // Ask the server to delete this chat (no error handling here)
       await fetch("/delete_chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, chat_id: c.chat_id })
       });
+      // Refresh the chat list
       loadChats();
     };
 
+    // Add the link, timestamp, and delete button to the item, then to the list
     li.append(link, when, del);
     list.append(li);
   });
 }
+// Load the chat list when the page opens
 loadChats();
 
+  // ---------- File upload ----------
   document.getElementById("uploadBtn").onclick = async () => {
+    // Require a file before uploading
     if (!input.files[0]) { statusEl.textContent = "Choose a file first."; return; }
+    // Build the multipart form with the file, user email, and selected category
     const fd = new FormData();
     fd.append("file", input.files[0]);
     fd.append("email", email);
     fd.append("category", document.getElementById("category").value);
+    // Let the user know the upload is in progress (audio/video may need transcription)
     statusEl.textContent = "Uploading… recordings can take a while to transcribe.";
     const res = await fetch("/upload", { method: "POST", body: fd });
     const data = await res.json();
+    // Show the server's error message if the upload failed
     if (!res.ok) { statusEl.textContent = data.error || "Upload failed."; return; }
+    // Report success, noting whether any text could be extracted from the file
     statusEl.textContent = data.has_text ? "Uploaded." : "Uploaded, but no text could be read from it.";
+    // Reset the file input and drop zone text, then refresh the file list
     input.value = ""; dropText.textContent = "Drop a file here or click to choose";
     loadFiles();
   };
+  // Load the file list when the page opens
   loadFiles();
 </script>
 </body>
